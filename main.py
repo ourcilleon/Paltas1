@@ -127,7 +127,8 @@ OPCIONES_TIPO_PAGO: Final = [
 LISTA_CALIBRES: Final = [
     "12", "14", "16", "18", "20", "22", "24", "26", "28", "30", "32",
     "Extra", "Primera con Extra", "Primera", "Segunda", "Tercera", "Cuarta", "Quinta",
-    "Comercial A", "Comercial B", "Comercial C", "Comercial"
+    "Comercial A", "Comercial B", "Comercial C", "Comercial",
+    "C1", "Ces"
 ]
 
 OPCIONES_CALIBRE_INDIVIDUAL: Final = [[c] for c in LISTA_CALIBRES]
