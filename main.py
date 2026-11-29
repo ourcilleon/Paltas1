@@ -28,8 +28,10 @@ from telegram.ext import (
     ContextTypes,
     ConversationHandler,
     MessageHandler,
+    TypeHandler,
     filters,
 )
+from telegram.helpers import escape_markdown
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -150,12 +152,19 @@ OPCIONES_CATEGORIA: Final = [
 
 CHILE_TIMEZONE: Final = ZoneInfo("America/Santiago")
 NEXT_ORDER_BUTTON: Final = "Ingresar siguiente registro"
+# Un registro sin actividad por este tiempo se cierra solo (30 minutos)
+TIEMPO_MAXIMO_REGISTRO_SEG: Final = 30 * 60
 
 
 def _message_text(update: Update) -> str:
     if update.message is None or update.message.text is None:
         raise ValueError("El mensaje no contiene texto")
     return update.message.text.strip()
+
+
+def md(valor: object) -> str:
+    """Escapa símbolos (_ * ` [) de textos escritos por el usuario para que no rompan el formato Markdown."""
+    return escape_markdown(str(valor), version=1)
 
 
 def parsear_numero(texto: str) -> float | None:
@@ -218,6 +227,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
         return ConversationHandler.END
 
     context.user_data.clear()
+    context.user_data["en_registro"] = True
     await update.message.reply_text(
         "1. Selecciona el Origen:",
         reply_markup=ReplyKeyboardMarkup(
@@ -885,8 +895,8 @@ async def mostrar_resumen_previo(event_or_update, context: ContextTypes.DEFAULT_
         for det in detalles:
             bloque_calibres += (
                 f"\n  • *Calibre {det['calibre']}*:\n"
-                f"      - Tipo Palta: {det['tipo_palta']}\n"
-                f"      - Categoría: {det['categoria']}\n"
+                f"      - Tipo Palta: {md(det['tipo_palta'])}\n"
+                f"      - Categoría: {md(det['categoria'])}\n"
                 f"      - Kilos Brutos: {det['kilos_brutos']} Kg\n"
                 f"      - Tara: {det['tara']} Kg\n"
             )
@@ -894,9 +904,9 @@ async def mostrar_resumen_previo(event_or_update, context: ContextTypes.DEFAULT_
         resumen = (
             f"📋 *REVISA LOS DATOS DE ENTRADA* 🥑\n\n"
             f"• *Fecha:* {fecha_formateada}\n"
-            f"• *Origen:* {origen}\n"
-            f"• *Proveedor:* {context.user_data.get('proveedor', '')}\n"
-            f"• *Formato:* {context.user_data.get('formato', '')}\n"
+            f"• *Origen:* {md(origen)}\n"
+            f"• *Proveedor:* {md(context.user_data.get('proveedor', ''))}\n"
+            f"• *Formato:* {md(context.user_data.get('formato', ''))}\n"
             f"• *Cantidad Entrada:* {context.user_data.get('cantidad', '')}\n"
             f"• *Detalle por Calibres ({len(detalles)}):*{bloque_calibres}\n"
             f"¿Deseas guardar este registro en la planilla?"
@@ -907,8 +917,8 @@ async def mostrar_resumen_previo(event_or_update, context: ContextTypes.DEFAULT_
         for det in detalles:
             bloque_calibres += (
                 f"\n  • *Calibre {det['calibre']}*:\n"
-                f"      - Tipo Palta: {det['tipo_palta']}\n"
-                f"      - Categoría: {det['categoria']}\n"
+                f"      - Tipo Palta: {md(det['tipo_palta'])}\n"
+                f"      - Categoría: {md(det['categoria'])}\n"
                 f"      - Kilos que Salieron: {det['kilos_salieron']} Kg\n"
                 f"      - Cajas Hechas: {det['cajas_hechas']}\n"
             )
@@ -916,8 +926,8 @@ async def mostrar_resumen_previo(event_or_update, context: ContextTypes.DEFAULT_
         resumen = (
             f"📋 *REVISA LOS DATOS DE SALIDA* 🥑\n\n"
             f"• *Fecha:* {fecha_formateada}\n"
-            f"• *Origen:* {origen}\n"
-            f"• *Formato Salida:* {context.user_data.get('formato', '')}\n"
+            f"• *Origen:* {md(origen)}\n"
+            f"• *Formato Salida:* {md(context.user_data.get('formato', ''))}\n"
             f"• *Detalle por Calibres ({len(detalles)}):*{bloque_calibres}\n"
             f"¿Deseas guardar este registro en la planilla?"
         )
@@ -927,8 +937,8 @@ async def mostrar_resumen_previo(event_or_update, context: ContextTypes.DEFAULT_
         for det in detalles:
             bloque_calibres += (
                 f"\n  • *Calibre {det['calibre']}*:\n"
-                f"      - Tipo Palta: {det['tipo_palta']}\n"
-                f"      - Categoría: {det['categoria']}\n"
+                f"      - Tipo Palta: {md(det['tipo_palta'])}\n"
+                f"      - Categoría: {md(det['categoria'])}\n"
                 f"      - Kilos Vendidos: {det['kilos_vendidos']} Kg\n"
                 f"      - Precio/Kg: ${det['precio_kilo']}\n"
                 f"      - Subtotal: ${det['subtotal_venta']}\n"
@@ -939,11 +949,11 @@ async def mostrar_resumen_previo(event_or_update, context: ContextTypes.DEFAULT_
         resumen = (
             f"📋 *REVISA LOS DATOS DE VENTA* 🥑\n\n"
             f"• *Fecha:* {fecha_formateada}\n"
-            f"• *Origen:* {origen}\n"
-            f"• *Cliente:* {context.user_data.get('cliente', '')}\n"
+            f"• *Origen:* {md(origen)}\n"
+            f"• *Cliente:* {md(context.user_data.get('cliente', ''))}\n"
             f"• *Detalle por Calibres ({len(detalles)}):*{bloque_calibres}\n"
             f"• *Monto Total Venta:* ${context.user_data.get('monto_total', '')}\n"
-            f"• *Tipo de Pago:* {context.user_data.get('tipo_pago', '')}\n"
+            f"• *Tipo de Pago:* {md(context.user_data.get('tipo_pago', ''))}\n"
             f"• *Monto Pagado:* ${monto_pag_str}\n\n"
             f"¿Deseas guardar este registro en la planilla?"
         )
@@ -956,6 +966,32 @@ async def mostrar_resumen_previo(event_or_update, context: ContextTypes.DEFAULT_
     return CONFIRMACION
 
 
+def enviar_a_planilla(payload: dict) -> bool:
+    """Envía el registro al webhook de Google Sheets. Retorna True solo si se guardó."""
+    sheets_url = os.getenv("GOOGLE_SHEETS_WEBHOOK_URL", "").strip()
+    if not sheets_url:
+        logger.error("Falta la variable GOOGLE_SHEETS_WEBHOOK_URL: el registro no se guardó.")
+        return False
+
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        sheets_url,
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        # Google Apps Script procesa el POST y luego redirige (302) a una URL que
+        # entrega la respuesta: esa redirección se sigue con GET, como pide Google.
+        with urllib.request.urlopen(req, timeout=15) as response:
+            respuesta_texto = response.read().decode("utf-8", errors="replace")
+            logger.info("Respuesta de Google Sheets Webhook (%s): %s", response.status, respuesta_texto[:500])
+            return 200 <= response.status < 300
+    except Exception:
+        logger.exception("Error al enviar el registro a Google Sheets")
+        return False
+
+
 async def procesar_confirmacion(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if update.message is None:
         return ConversationHandler.END
@@ -964,6 +1000,7 @@ async def procesar_confirmacion(update: Update, context: ContextTypes.DEFAULT_TY
 
     if opcion == BTN_CORREGIR:
         context.user_data.clear()
+        context.user_data["en_registro"] = True
         await update.message.reply_text(
             "🔄 Registro descartado. Comenzando nuevamente.\n\n1. Selecciona el Origen:",
             reply_markup=ReplyKeyboardMarkup(
@@ -1010,33 +1047,21 @@ async def procesar_confirmacion(update: Update, context: ContextTypes.DEFAULT_TY
         "monto_pagado": context.user_data.get("monto_pagado", "0"),
     }
 
-    sheets_url = os.getenv("GOOGLE_SHEETS_WEBHOOK_URL")
-    if sheets_url:
-        try:
-            data = json.dumps(payload).encode("utf-8")
-            
-            class RedirectHandler(urllib.request.HTTPRedirectHandler):
-                def http_error_302(self, req, fp, code, msg, headers):
-                    return self.parent.open(headers['Location'], data=data)
-                http_error_301 = http_error_302
-                http_error_303 = http_error_302
-                http_error_307 = http_error_302
+    guardado_ok = enviar_a_planilla(payload)
 
-            opener = urllib.request.build_opener(RedirectHandler)
-            req = urllib.request.Request(
-                sheets_url,
-                data=data,
-                headers={"Content-Type": "application/json"},
-                method="POST"
-            )
-            
-            with opener.open(req, timeout=10) as response:
-                respuesta_texto = response.read().decode("utf-8")
-                logger.info("Respuesta de Google Sheets Webhook: %s", respuesta_texto)
-                
-        except Exception as e:
-            logger.error("Error al enviar payload a Google Sheets: %s", e)
+    if not guardado_ok:
+        # No se borra nada: el usuario puede volver a presionar Confirmar.
+        await update.message.reply_text(
+            "⚠️ No se pudo guardar el registro en la planilla.\n\n"
+            "Tus datos siguen aquí. Presiona '" + BTN_CONFIRMAR + "' para intentar de nuevo "
+            "o '" + BTN_CORREGIR + "' para comenzar otra vez.",
+            reply_markup=ReplyKeyboardMarkup(
+                OPCIONES_CONFIRMACION, one_time_keyboard=True, resize_keyboard=True
+            ),
+        )
+        return CONFIRMACION
 
+    context.user_data.clear()
     await update.message.reply_text(
         "🎉🥑 *¡Registro guardado con éxito en la planilla!*",
         parse_mode="Markdown",
@@ -1056,6 +1081,55 @@ async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
             reply_markup=ReplyKeyboardRemove(),
         )
     return ConversationHandler.END
+
+
+async def registro_expirado(update: object, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Cierra un registro que quedó abandonado y avisa al usuario."""
+    context.user_data.clear()
+    if isinstance(update, Update) and update.effective_chat is not None:
+        await context.bot.send_message(
+            chat_id=update.effective_chat.id,
+            text="⌛ El registro en curso se cerró por inactividad y no se guardó.\n"
+                 "Escribe /start para comenzar uno nuevo.",
+            reply_markup=ReplyKeyboardRemove(),
+        )
+    return ConversationHandler.END
+
+
+async def fuera_de_registro(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Responde mensajes o botones que el paso actual no espera, en vez de quedarse callado."""
+    en_registro = bool(context.user_data.get("en_registro"))
+    if update.callback_query is not None:
+        if en_registro:
+            texto = "Ese botón no corresponde al paso actual. Sigue con la última pregunta del bot."
+        else:
+            texto = "Este registro ya no está activo. Escribe /start para comenzar."
+        await update.callback_query.answer(texto, show_alert=True)
+        return
+    if update.effective_message is None:
+        return
+    if en_registro:
+        await update.effective_message.reply_text(
+            "Por favor responde usando los botones del último mensaje del bot. "
+            "Si quieres empezar de nuevo, escribe /start."
+        )
+    else:
+        await update.effective_message.reply_text(
+            "No hay un registro en curso. Escribe /start para comenzar uno nuevo.",
+            reply_markup=ReplyKeyboardMarkup([[NEXT_ORDER_BUTTON]], resize_keyboard=True),
+        )
+
+
+async def manejar_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Registra cualquier error inesperado y avisa al usuario en vez de quedarse callado."""
+    logger.error("Error inesperado procesando un mensaje", exc_info=context.error)
+    if isinstance(update, Update) and update.effective_message is not None:
+        try:
+            await update.effective_message.reply_text(
+                "⚠️ Ocurrió un error inesperado. Intenta de nuevo, o escribe /start para comenzar otra vez.",
+            )
+        except Exception:
+            logger.exception("Tampoco se pudo avisar al usuario del error")
 
 
 def build_application(token: str) -> Application:
@@ -1099,10 +1173,22 @@ def build_application(token: str) -> Application:
 
             # Estado Confirmación
             CONFIRMACION: [MessageHandler(filters.TEXT & ~filters.COMMAND, procesar_confirmacion)],
+
+            # Se ejecuta cuando un registro queda abandonado (ver conversation_timeout)
+            ConversationHandler.TIMEOUT: [TypeHandler(Update, registro_expirado)],
         },
-        fallbacks=[CommandHandler("cancel", cancel)],
+        fallbacks=[
+            CommandHandler("cancel", cancel),
+            # /start siempre reinicia, aunque haya un registro a medias
+            CommandHandler("start", start),
+        ],
+        conversation_timeout=TIEMPO_MAXIMO_REGISTRO_SEG,
     )
     application.add_handler(conversation)
+    # Mensajes que llegan fuera de un registro (por ejemplo, después de que expiró)
+    application.add_handler(MessageHandler(filters.UpdateType.MESSAGE, fuera_de_registro))
+    application.add_handler(CallbackQueryHandler(fuera_de_registro))
+    application.add_error_handler(manejar_error)
     return application
 
 
